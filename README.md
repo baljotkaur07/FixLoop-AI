@@ -10,7 +10,7 @@ It combines code analysis, automated testing, failure diagnosis, and controlled 
 
 ## Live Application
 
-**(https://fixloop-ai-81x6.onrender.com)**
+**https://fixloop-ai-81x6.onrender.com**
 
 ---
 
