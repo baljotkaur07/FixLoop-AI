@@ -1,4 +1,5 @@
 
+import os
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 from uuid import uuid4
@@ -178,7 +179,6 @@ def analyze_uploaded_project(upload_id):
         }), 404
 
     try:
-
         result = analyze_project(project_path)
 
         if not result.get("success", False):
@@ -222,7 +222,6 @@ def diagnose_uploaded_project(upload_id):
         }), 404
 
     try:
-
         analysis_result = analyze_project(project_path)
 
         if not analysis_result.get("success", False):
@@ -234,7 +233,6 @@ def diagnose_uploaded_project(upload_id):
                 )
             }), 500
 
-        # FIX: Pass only the code issues list.
         diagnosis_result = diagnose_issues(
             analysis_result.get("code_issues", [])
         )
@@ -271,7 +269,6 @@ def test_uploaded_project(upload_id):
         }), 404
 
     try:
-
         test_discovery = discover_tests(project_path)
 
         if isinstance(test_discovery, dict):
@@ -430,7 +427,7 @@ def file_too_large(error):
 if __name__ == "__main__":
 
     app.run(
-        host="127.0.0.1",
-        port=5000,
-        debug=True
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
+        debug=False
     )

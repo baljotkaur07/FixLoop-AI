@@ -5,3 +5,4 @@ ruff
 pydantic
 python-dotenv
 flask-cors
+gunicorn
