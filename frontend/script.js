@@ -8,6 +8,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const API_BASE = window.location.origin;
     const MAX_FILE_SIZE = 20 * 1024 * 1024;
+    const POLL_INTERVAL = 3000;
+    const MAX_POLL_ATTEMPTS = 200;
 
     let selectedFile = null;
     let uploadId = null;
@@ -190,6 +192,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function firstArray(...values) {
         return values.find(Array.isArray) || [];
+    }
+
+    function delay(milliseconds) {
+        return new Promise(resolve => {
+            setTimeout(resolve, milliseconds);
+        });
     }
 
     // ==========================================
@@ -1110,7 +1118,38 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ==========================================
-    // RUN TESTS
+    // REMOTE TEST STATUS POLLING
+    // ==========================================
+
+    async function waitForRemoteTests() {
+        for (
+            let attempt = 0;
+            attempt < MAX_POLL_ATTEMPTS;
+            attempt++
+        ) {
+            await delay(POLL_INTERVAL);
+
+            const data = await apiRequest(
+                `/test-status/${uploadId}`
+            );
+
+            if (data.status !== "running") {
+                return data;
+            }
+
+            if (elements.testSummary) {
+                elements.testSummary.textContent =
+                    `Remote test execution in progress... (${attempt + 1}/${MAX_POLL_ATTEMPTS})`;
+            }
+        }
+
+        throw new Error(
+            "Remote execution timed out while waiting for results. Check the GitHub Actions workflow."
+        );
+    }
+
+    // ==========================================
+    // RUN TESTS - REMOTE GITHUB ACTIONS
     // ==========================================
 
     async function runTests() {
@@ -1121,18 +1160,41 @@ document.addEventListener("DOMContentLoaded", () => {
         setButtonLoading(
             elements.testBtn,
             true,
-            "Executing..."
+            "Starting remote tests..."
         );
 
         setWorkflowState(
             elements.testState,
-            "Running",
+            "Starting",
             "running"
         );
 
-        try {
-            const data = await apiRequest(`/test/${uploadId}`);
+        if (elements.testSummary) {
+            elements.testSummary.textContent =
+                "Submitting project to the remote test runner...";
+        }
 
+        try {
+            // Start GitHub Actions workflow through Flask.
+            let data = await apiRequest(`/test/${uploadId}`);
+
+            // Wait for remote execution if still running.
+            if (data.status === "running") {
+                setWorkflowState(
+                    elements.testState,
+                    "Running remotely",
+                    "running"
+                );
+
+                if (elements.testSummary) {
+                    elements.testSummary.textContent =
+                        "GitHub Actions runner is preparing your project...";
+                }
+
+                data = await waitForRemoteTests();
+            }
+
+            // Store final result.
             testData = data;
 
             const execution = getTestExecution(data);
@@ -1155,53 +1217,54 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             const status = String(
-                execution?.status || data?.status || ""
+                data.status || execution.status || ""
             ).toLowerCase();
 
+            // Display final summary.
             if (elements.testSummary) {
-                if (counts.failed || counts.errors) {
+                if (status === "passed") {
                     elements.testSummary.textContent =
-                        "Some tests require attention.";
-                } else if (counts.total > 0) {
+                        "All discovered tests passed.";
+
+                } else if (status === "failed") {
                     elements.testSummary.textContent =
-                        "Test execution completed.";
+                        "Test failures detected. Review the diagnosis and repair suggestions.";
+
+                } else if (status === "no_tests_found") {
+                    elements.testSummary.textContent =
+                        "No pytest tests were collected.";
+
                 } else {
                     elements.testSummary.textContent =
-                        execution?.message ||
-                        execution?.error ||
-                        data?.message ||
-                        "No test results available. Check execution details.";
+                        data.message ||
+                        execution.message ||
+                        "Test execution could not be completed.";
                 }
             }
 
+            // Render discovered files and output.
             renderTestFiles(data);
 
             if (elements.testOutput) {
                 elements.testOutput.hidden = false;
             }
 
-            if (
-                counts.failed > 0 ||
-                counts.errors > 0 ||
-                [
-                    "failed",
-                    "execution_error",
-                    "docker_unavailable",
-                    "image_missing",
-                    "timeout",
-                    "error"
-                ].includes(status)
-            ) {
+            // Update test state.
+            if (status === "passed") {
                 setWorkflowState(
                     elements.testState,
-                    "Issues found",
+                    "Passed",
+                    "completed"
+                );
+
+            } else if (status === "failed") {
+                setWorkflowState(
+                    elements.testState,
+                    "Failures found",
                     "warning"
                 );
 
-            } else if (
-                counts.total === 0 ||
-                status === "no_tests_found"
-            ) {
+            } else if (status === "no_tests_found") {
                 setWorkflowState(
                     elements.testState,
                     "No tests",
@@ -1211,26 +1274,45 @@ document.addEventListener("DOMContentLoaded", () => {
             } else {
                 setWorkflowState(
                     elements.testState,
-                    "Completed",
-                    "completed"
+                    "Execution error",
+                    "error"
                 );
             }
 
-            // Repair suggestions returned by backend.
+            // Load repair suggestions.
             repairData = getRepairSuggestions(data);
             currentSuggestions = repairData;
 
             renderRepairSuggestions();
 
-            showMessage(
-                counts.total > 0
-                    ? "Test execution completed."
-                    : "Test request completed. Check execution details.",
-                counts.total > 0 ? "success" : "info"
-            );
+            // Notify user.
+            if (status === "passed") {
+                showMessage(
+                    "Remote test execution completed. All tests passed.",
+                    "success"
+                );
+
+            } else if (status === "failed") {
+                showMessage(
+                    "Remote tests completed with failures. Review repair suggestions.",
+                    "error"
+                );
+
+            } else if (status === "no_tests_found") {
+                showMessage(
+                    "No pytest tests were found in the uploaded project.",
+                    "info"
+                );
+
+            } else {
+                showMessage(
+                    data.message || "Remote test execution failed.",
+                    "error"
+                );
+            }
 
         } catch (error) {
-            console.error("Test execution error:", error);
+            console.error("Remote test execution error:", error);
 
             setWorkflowState(
                 elements.testState,
@@ -1244,7 +1326,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             setEmptyState(
                 elements.testFiles,
-                `Test execution failed: ${error.message}`
+                `Remote test execution failed: ${error.message}`
             );
 
             if (elements.testOutput) {
@@ -1254,7 +1336,10 @@ document.addEventListener("DOMContentLoaded", () => {
             showMessage(error.message, "error");
 
         } finally {
-            setButtonLoading(elements.testBtn, false);
+            setButtonLoading(
+                elements.testBtn,
+                false
+            );
         }
     }
 
@@ -1708,12 +1793,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!testData) return "No test report available.";
 
         const counts = getTestCounts(testData);
-        const execution = getTestExecution(testData);
 
         return [
             "FIXLOOP AI - TEST EXECUTION REPORT",
             "================================",
             `Project ID: ${uploadId}`,
+            `Status: ${testData.status || "Unknown"}`,
             `Total tests: ${counts.total}`,
             `Passed: ${counts.passed}`,
             `Failed: ${counts.failed}`,
