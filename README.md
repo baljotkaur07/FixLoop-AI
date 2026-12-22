@@ -9,7 +9,8 @@ It combines code analysis, automated testing, failure diagnosis, and controlled 
 ---
 
 ## Live Application
-live application:
+
+**[FixLoop AI](https://fixloop-ai-81x6.onrender.com)**
 
 ---
 
@@ -20,6 +21,8 @@ Debugging and fixing software issues can be time-consuming, especially when deve
 FixLoop AI simplifies this process by providing a unified workspace where developers can upload Python projects and examine potential issues.
 
 The platform also generates suggested code replacements that developers can review and approve before applying changes.
+
+---
 
 ## Key Features
 
