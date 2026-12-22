@@ -1,0 +1,7 @@
+
+flask
+pytest
+ruff
+pydantic
+python-dotenv
+flask-cors

@@ -1,0 +1,570 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090c10">
+
+    <title>FixLoop AI | Python Project Engineering</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/frontend/style.css">
+</head>
+
+<body>
+
+<div class="app-shell">
+
+    <!-- HEADER -->
+    <header class="topbar">
+
+        <a href="/" class="brand">
+            <span class="brand-symbol">F</span>
+            <span class="brand-name">FixLoop<span> AI</span></span>
+        </a>
+
+        <div class="header-meta">
+            <span class="connection-dot"></span>
+            <span id="backendStatus">Connecting to backend...</span>
+        </div>
+
+    </header>
+
+
+    <main class="main-content">
+
+        <!-- INTRO -->
+        <section class="intro">
+
+            <div class="eyebrow">
+                <span class="eyebrow-line"></span>
+                PYTHON PROJECT ENGINEERING
+            </div>
+
+            <h1>
+                Build better code.<br>
+                <span>One fix at a time.</span>
+            </h1>
+
+            <p>
+                Analyse your Python codebase, identify potential issues,
+                execute tests and review code improvements in one
+                streamlined engineering environment.
+            </p>
+
+            <div class="hero-meta">
+                <span>AST ANALYSIS</span>
+                <span>PYTEST EXECUTION</span>
+                <span>CODE REPAIR</span>
+            </div>
+
+        </section>
+
+
+        <!-- 01 IMPORT -->
+        <section class="workflow-section import-section" id="importSection">
+
+            <div class="section-heading">
+
+                <div class="step-number">01</div>
+
+                <div class="heading-content">
+                    <h2>Import project</h2>
+                    <p>
+                        Select a Python project archive to begin code analysis.
+                    </p>
+                </div>
+
+                <span class="step-state" id="importState">Waiting</span>
+
+            </div>
+
+
+            <div class="project-requirements">
+
+                <span class="requirements-label">SUPPORTED INPUT</span>
+                <span class="requirement-item">Python project</span>
+                <span class="requirement-item">Optional tests</span>
+                <span class="requirement-item">ZIP archive</span>
+
+            </div>
+
+
+            <div class="upload-area" id="dropZone">
+
+                <div class="upload-main">
+
+                    <div class="upload-icon">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M12 16V4M7 9L12 4L17 9M4 16V20H20V16"
+                                stroke="currentColor"
+                                stroke-width="1.5"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"/>
+                        </svg>
+                    </div>
+
+                    <div class="upload-copy">
+                        <h3>Choose a project archive</h3>
+                        <p>Drag and drop your ZIP file here, or browse your computer.</p>
+                    </div>
+
+                    <button type="button" class="secondary-button" id="browseBtn">
+                        Browse files
+                    </button>
+
+                </div>
+
+                <div class="upload-bottom">
+                    <span>ZIP ARCHIVE</span>
+                    <span>MAXIMUM 20 MB</span>
+                </div>
+
+                <input type="file" id="projectFile" accept=".zip" hidden>
+
+                <div class="file-info" id="fileInfo" hidden>
+
+                    <div class="file-details">
+                        <span class="file-extension">ZIP</span>
+
+                        <div>
+                            <strong id="fileName"></strong>
+                            <small id="fileSize"></small>
+                        </div>
+                    </div>
+
+                    <button type="button" id="removeFileBtn" class="remove-file">
+                        Remove
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <div class="action-row">
+
+                <button type="button" class="primary-button" id="uploadBtn" disabled>
+                    Import project <span>→</span>
+                </button>
+
+                <span class="action-hint" id="uploadStatus">
+                    Select a ZIP archive to continue
+                </span>
+
+            </div>
+
+
+            <div class="loaded-project" id="loadedProject" hidden>
+
+                <div class="project-indicator"></div>
+
+                <div class="project-details">
+                    <span>ACTIVE PROJECT</span>
+                    <strong id="loadedProjectName">Project.zip</strong>
+                    <small id="loadedProjectId"></small>
+                </div>
+
+                <span class="project-ready">Imported</span>
+
+            </div>
+
+        </section>
+
+
+        <!-- 02 ANALYSIS -->
+        <section class="workflow-section" id="analysisSection">
+
+            <div class="section-heading">
+
+                <div class="step-number">02</div>
+
+                <div class="heading-content">
+                    <h2>Source code analysis</h2>
+                    <p>
+                        Inspect Python structure and identify potential code issues.
+                    </p>
+                </div>
+
+                <span class="step-state" id="analysisState">Not started</span>
+
+            </div>
+
+
+            <div class="workflow-detail">
+
+                <div class="detail-item">
+                    <span class="detail-label">ANALYSIS ENGINE</span>
+                    <strong>Python AST</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span class="detail-label">CODE QUALITY</span>
+                    <strong>Ruff diagnostics</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span class="detail-label">OUTPUT</span>
+                    <strong>Issues &amp; diagnosis</strong>
+                </div>
+
+            </div>
+
+
+            <div class="action-row">
+
+                <button type="button" class="primary-button" id="analyzeBtn" disabled>
+                    Analyse project <span>→</span>
+                </button>
+
+                <span class="action-hint">
+                    Runs structural and quality checks
+                </span>
+
+            </div>
+
+
+            <div class="result-container" id="analysisResult">
+
+                <div class="result-header">
+
+                    <div>
+                        <span class="result-kicker">ANALYSIS REPORT</span>
+                        <h3>Source code findings</h3>
+                    </div>
+
+                    <button type="button" class="text-button" id="copyAnalysisBtn" disabled>
+                        Copy report
+                    </button>
+
+                </div>
+
+
+                <div class="metrics-row">
+
+                    <div class="metric">
+                        <span>Python files</span>
+                        <strong id="pythonFileCount">—</strong>
+                    </div>
+
+                    <div class="metric">
+                        <span>Issues found</span>
+                        <strong id="issueCount">—</strong>
+                    </div>
+
+                    <div class="metric">
+                        <span>Project status</span>
+                        <strong id="overviewState">Waiting</strong>
+                    </div>
+
+                </div>
+
+
+                <div class="result-body">
+
+                    <div class="subheading">
+                        <h4>Detected issues</h4>
+                        <span id="issueSummary"></span>
+                    </div>
+
+                    <div class="filter-row">
+
+                        <button type="button" class="filter-button active" data-filter="all">All</button>
+                        <button type="button" class="filter-button" data-filter="error">Errors</button>
+                        <button type="button" class="filter-button" data-filter="warning">Warnings</button>
+                        <button type="button" class="filter-button" data-filter="info">Info</button>
+
+                    </div>
+
+                    <div id="issueList" class="issue-list">
+                        <p class="empty-state">
+                            Analysis findings will appear here.
+                        </p>
+                    </div>
+
+                </div>
+
+
+                <div class="result-footer">
+
+                    <button type="button" class="secondary-button" id="downloadReportBtn" disabled>
+                        Download report
+                    </button>
+
+                </div>
+
+
+                <!-- Script output -->
+                <pre id="analysisOutput" class="raw-output" hidden></pre>
+
+            </div>
+
+        </section>
+
+
+        <!-- 03 TESTING -->
+        <section class="workflow-section" id="testingSection">
+
+            <div class="section-heading">
+
+                <div class="step-number">03</div>
+
+                <div class="heading-content">
+                    <h2>Test execution</h2>
+                    <p>
+                        Discover and execute project tests inside an isolated Docker environment.
+                    </p>
+                </div>
+
+                <span class="step-state" id="testState">Not started</span>
+
+            </div>
+
+
+            <div class="workflow-detail">
+
+                <div class="detail-item">
+                    <span class="detail-label">TEST FRAMEWORK</span>
+                    <strong>Pytest</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span class="detail-label">EXECUTION</span>
+                    <strong>Docker</strong>
+                </div>
+
+                <div class="detail-item">
+                    <span class="detail-label">OUTPUT</span>
+                    <strong>Test diagnostics</strong>
+                </div>
+
+            </div>
+
+
+            <div class="action-row">
+
+                <button type="button" class="primary-button" id="testBtn" disabled>
+                    Run test suite <span>→</span>
+                </button>
+
+                <span class="action-hint">
+                    Executes discovered project tests
+                </span>
+
+            </div>
+
+
+            <div class="result-container" id="testResult">
+
+                <div class="result-header">
+
+                    <div>
+                        <span class="result-kicker">TEST EXECUTION REPORT</span>
+                        <h3>Execution results</h3>
+                    </div>
+
+                    <button type="button" class="text-button" id="copyTestBtn" disabled>
+                        Copy results
+                    </button>
+
+                </div>
+
+
+                <div class="metrics-row test-metrics">
+
+                    <div class="metric">
+                        <span>Total tests</span>
+                        <strong id="totalTestCount">—</strong>
+                    </div>
+
+                    <div class="metric">
+                        <span>Passed</span>
+                        <strong class="success-text" id="testPassedInline">—</strong>
+                    </div>
+
+                    <div class="metric">
+                        <span>Failed</span>
+                        <strong class="danger-text" id="testFailedInline">—</strong>
+                    </div>
+
+                    <div class="metric">
+                        <span>Skipped</span>
+                        <strong id="testSkippedInline">—</strong>
+                    </div>
+
+                </div>
+
+
+                <div class="result-body">
+
+                    <div class="subheading">
+                        <h4>Test summary</h4>
+                        <span id="testSummary"></span>
+                    </div>
+
+                    <div id="testFiles" class="test-files">
+                        <div class="empty-state">Test files will appear here.</div>
+                    </div>
+
+                </div>
+
+
+                <pre id="testOutput" class="raw-output" hidden></pre>
+
+            </div>
+
+        </section>
+
+
+        <!-- 04 REPAIR REVIEW -->
+        <section class="workflow-section repair-section" id="repairSection">
+
+            <div class="section-heading">
+
+                <div class="step-number">04</div>
+
+                <div class="heading-content">
+                    <h2>Review &amp; apply fix</h2>
+                    <p>
+                        Inspect proposed code changes and approve them before application.
+                    </p>
+                </div>
+
+                <span class="step-state" id="repairState">Waiting</span>
+
+            </div>
+
+
+            <!-- REPAIR SUGGESTION -->
+            <div class="repair-panel">
+
+                <div class="repair-panel-header">
+
+                    <div>
+                        <span class="result-kicker">REPAIR RECOMMENDATION</span>
+                        <h3>Suggested code changes</h3>
+                    </div>
+
+                    <span class="step-state" id="repairStatus">Pending review</span>
+
+                </div>
+
+
+                <div id="repairOutput" class="repair-output">
+                    <div class="empty-state">
+                        Run project tests to generate repair recommendations.
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- PATCH EDITOR -->
+            <div class="patch-review" id="patchReview">
+
+                <div class="patch-heading">
+
+                    <div>
+                        <span class="result-kicker">CODE EDITOR</span>
+                        <h3>Review proposed changes</h3>
+                        <p>Verify the code before applying the patch.</p>
+                    </div>
+
+                </div>
+
+
+                <div class="field-group">
+
+                    <label for="repairFile">TARGET FILE</label>
+
+                    <input
+                        type="text"
+                        id="repairFile"
+                        placeholder="e.g. main.py"
+                    >
+
+                </div>
+
+
+                <div class="patch-grid">
+
+                    <div class="field-group">
+
+                        <label for="originalCode">ORIGINAL CODE</label>
+
+                        <textarea
+                            id="originalCode"
+                            placeholder="Existing code..."
+                            spellcheck="false"></textarea>
+
+                    </div>
+
+
+                    <div class="field-group">
+
+                        <label for="replacementCode">SUGGESTED REPLACEMENT</label>
+
+                        <textarea
+                            id="replacementCode"
+                            placeholder="Updated code..."
+                            spellcheck="false"></textarea>
+
+                    </div>
+
+                </div>
+
+
+                <div class="patch-actions">
+
+                    <button type="button" class="secondary-button" id="clearPatchBtn">
+                        Clear
+                    </button>
+
+                    <button type="button" class="secondary-button" id="compareBtn">
+                        Compare changes
+                    </button>
+
+                    <button type="button" class="primary-button" id="applyFixBtn" disabled>
+                        Approve &amp; Apply Fix
+                    </button>
+
+                </div>
+
+
+                <div id="diffView" class="diff-view" hidden></div>
+
+                <div id="patchFeedback" class="patch-feedback" aria-live="polite"></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- NOTIFICATIONS -->
+        <div id="message" class="global-message" aria-live="polite"></div>
+
+    </main>
+
+
+    <!-- FOOTER -->
+    <footer class="footer">
+
+        <span>FIXLOOP AI</span>
+
+        <span>Python project analysis &amp; repair workspace</span>
+
+    </footer>
+
+</div>
+
+
+<script src="/frontend/script.js"></script>
+
+</body>
+</html>
