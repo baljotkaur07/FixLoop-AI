@@ -10,7 +10,7 @@ It combines code analysis, automated testing, failure diagnosis, and controlled 
 
 ## Live Application
 
-**[FixLoop AI](https://fixloop-ai-81x6.onrender.com)**
+**(https://fixloop-ai-81x6.onrender.com)**
 
 ---
 
@@ -195,12 +195,12 @@ http://127.0.0.1:5000/
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Check backend status |
-| POST | `/upload` | Upload a Python project |
+| GET | `/health` | Check backend health status |
+| POST | `/upload` | Upload and validate a Python project ZIP archive |
 | GET | `/analyze/<upload_id>` | Analyse project source code |
-| GET | `/diagnose/<upload_id>` | Diagnose code issues |
-| GET | `/test/<upload_id>` | Discover and execute tests |
-| POST | `/apply-fix/<upload_id>` | Apply an approved code patch |
+| GET | `/diagnose/<upload_id>` | Diagnose detected code issues |
+| GET | `/test/<upload_id>` | Discover and execute project tests |
+| POST | `/apply-fix/<upload_id>` | Apply a developer-approved code patch |
 
 ---
 
