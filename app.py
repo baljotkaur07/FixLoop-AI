@@ -1,8 +1,10 @@
 
 import os
+from pathlib import Path
+from uuid import uuid4
+
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
-from uuid import uuid4
 
 from config import (
     APP_NAME,
@@ -33,7 +35,7 @@ from utils.archive_handler import safe_extract
 # PATH CONFIGURATION
 # =========================================
 
-BASE_DIR = UPLOAD_FOLDER.parent.resolve()
+BASE_DIR = Path(UPLOAD_FOLDER).parent.resolve()
 FRONTEND_FOLDER = BASE_DIR / "frontend"
 
 
@@ -45,6 +47,51 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_CONTENT_LENGTH
 
 CORS(app)
+
+
+# =========================================
+# HELPER FUNCTIONS
+# =========================================
+
+def normalize_suggestions(result):
+    """
+    Convert repair engine output into a consistent list.
+    """
+
+    if isinstance(result, list):
+        return result
+
+    if isinstance(result, dict):
+
+        suggestions = result.get("suggestions")
+
+        if isinstance(suggestions, list):
+            return suggestions
+
+        if result.get("file") or result.get("filename"):
+            return [result]
+
+    return []
+
+
+def get_project_directory(upload_id):
+
+    if not upload_id or not isinstance(upload_id, str):
+        return None
+
+    project_path = (
+        UPLOAD_FOLDER / upload_id
+    ).resolve()
+
+    if not project_path.is_relative_to(
+        UPLOAD_FOLDER.resolve()
+    ):
+        return None
+
+    if not project_path.exists() or not project_path.is_dir():
+        return None
+
+    return project_path
 
 
 # =========================================
@@ -67,9 +114,11 @@ def frontend_files(filename):
 
 @app.route("/health")
 def health():
+
     return jsonify({
         "success": True,
-        "status": "healthy"
+        "status": "healthy",
+        "application": APP_NAME
     })
 
 
@@ -108,6 +157,9 @@ def upload_project():
     project_path = UPLOAD_FOLDER / upload_id
 
     try:
+
+        UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
+
         uploaded_file.save(zip_path)
 
         success, extract_message = safe_extract(
@@ -143,27 +195,6 @@ def upload_project():
 
 
 # =========================================
-# PROJECT DIRECTORY
-# =========================================
-
-def get_project_directory(upload_id):
-
-    project_path = (
-        UPLOAD_FOLDER / upload_id
-    ).resolve()
-
-    if not project_path.is_relative_to(
-        UPLOAD_FOLDER.resolve()
-    ):
-        return None
-
-    if not project_path.exists() or not project_path.is_dir():
-        return None
-
-    return project_path
-
-
-# =========================================
 # PROJECT ANALYSIS
 # =========================================
 
@@ -179,6 +210,7 @@ def analyze_uploaded_project(upload_id):
         }), 404
 
     try:
+
         result = analyze_project(project_path)
 
         if not result.get("success", False):
@@ -222,6 +254,7 @@ def diagnose_uploaded_project(upload_id):
         }), 404
 
     try:
+
         analysis_result = analyze_project(project_path)
 
         if not analysis_result.get("success", False):
@@ -269,62 +302,192 @@ def test_uploaded_project(upload_id):
         }), 404
 
     try:
+
+        # ---------------------------------
+        # STEP 1: DISCOVER TEST FILES
+        # ---------------------------------
+
         test_discovery = discover_tests(project_path)
 
         if isinstance(test_discovery, dict):
-            test_files = test_discovery.get("test_files", [])
+
+            test_files = test_discovery.get(
+                "test_files", []
+            )
 
         elif isinstance(test_discovery, list):
+
             test_files = test_discovery
 
         else:
+
             test_files = []
 
+        # ---------------------------------
+        # NO TEST FILES FOUND
+        # ---------------------------------
+
         if not test_files:
+
             return jsonify({
                 "success": True,
                 "upload_id": upload_id,
                 "status": "no_tests_found",
-                "message": "No Python test files were found.",
+                "message": (
+                    "No Python pytest test files were found "
+                    "in the uploaded project."
+                ),
                 "total_test_files": 0,
                 "test_files": [],
-                "test_inspection": []
+                "test_inspection": [],
+                "test_execution": {
+                    "success": True,
+                    "status": "no_tests_found",
+                    "message": "No test files available for execution.",
+                    "stdout": "",
+                    "stderr": ""
+                },
+                "failure_analysis": None,
+                "root_cause_analysis": None,
+                "repair_suggestions": []
             })
+
+        # ---------------------------------
+        # STEP 2: INSPECT TEST FUNCTIONS
+        # ---------------------------------
 
         test_inspection = inspect_test_functions(
             project_path,
             test_files
         )
 
+        # ---------------------------------
+        # STEP 3: EXECUTE TESTS
+        # ---------------------------------
+
         test_result = run_tests_in_docker(
             project_path
         )
 
-        failure_analysis = analyze_test_failure(
-            project_path,
-            test_result
+        execution_status = test_result.get(
+            "status", "unknown"
         )
 
-        root_cause_analysis = diagnose_failure(
-            project_path,
-            failure_analysis
-        )
+        # ---------------------------------
+        # STEP 4: INITIALISE DIAGNOSIS
+        # ---------------------------------
 
-        repair_suggestions = generate_repair_suggestions(
-            root_cause_analysis
-        )
+        failure_analysis = None
+        root_cause_analysis = None
+        repair_suggestions = []
+
+        # ---------------------------------
+        # STEP 5: ANALYSE ACTUAL FAILURES
+        # ---------------------------------
+
+        if execution_status == "failed":
+
+            try:
+
+                failure_analysis = analyze_test_failure(
+                    project_path,
+                    test_result
+                )
+
+                root_cause_analysis = diagnose_failure(
+                    project_path,
+                    failure_analysis
+                )
+
+                suggestions_result = generate_repair_suggestions(
+                    root_cause_analysis
+                )
+
+                repair_suggestions = normalize_suggestions(
+                    suggestions_result
+                )
+
+            except Exception as diagnosis_error:
+
+                app.logger.exception(
+                    "Failure diagnosis or repair generation failed"
+                )
+
+                failure_analysis = {
+                    "success": False,
+                    "message": str(diagnosis_error)
+                }
+
+        # ---------------------------------
+        # STEP 6: RESPONSE MESSAGE
+        # ---------------------------------
+
+        if execution_status == "passed":
+
+            message = "All discovered tests passed."
+
+        elif execution_status == "failed":
+
+            message = "Test failures detected. Review the diagnosis and repair suggestions."
+
+        elif execution_status == "no_tests_found":
+
+            message = "No pytest tests were collected."
+
+        elif execution_status == "docker_unavailable":
+
+            message = (
+                "Test files were discovered, but Docker Engine "
+                "is unavailable on this deployment."
+            )
+
+        elif execution_status == "image_missing":
+
+            message = (
+                "The Docker test runner image is not available "
+                "on this deployment."
+            )
+
+        elif execution_status == "timeout":
+
+            message = "Test execution exceeded the time limit."
+
+        else:
+
+            message = test_result.get(
+                "message",
+                "Test execution could not be completed."
+            )
+
+        # ---------------------------------
+        # STEP 7: FINAL RESPONSE
+        # ---------------------------------
 
         return jsonify({
+
             "success": True,
+
             "upload_id": upload_id,
+
+            "status": execution_status,
+
+            "message": message,
+
             "total_test_files": len(test_files),
+
             "test_files": test_files,
+
             "test_inspection": test_inspection,
+
             "test_execution": test_result,
+
             "failure_analysis": failure_analysis,
+
             "root_cause_analysis": root_cause_analysis,
+
             "repair_suggestions": repair_suggestions
-        })
+
+        }), 200
 
     except Exception as error:
 
@@ -357,6 +520,12 @@ def apply_approved_fix(upload_id):
     original_code = data.get("original_code")
     replacement = data.get("replacement")
     approved = data.get("approved", False)
+
+    if not approved:
+        return jsonify({
+            "success": False,
+            "message": "Developer approval is required."
+        }), 400
 
     if (
         not relative_file
@@ -397,14 +566,25 @@ def apply_approved_fix(upload_id):
         "status": "pending"
     }
 
-    result = apply_patch(
-        fix,
-        approved=approved
-    )
+    try:
 
-    return jsonify(result), (
-        200 if result.get("success") else 400
-    )
+        result = apply_patch(
+            fix,
+            approved=True
+        )
+
+        return jsonify(result), (
+            200 if result.get("success") else 400
+        )
+
+    except Exception as error:
+
+        app.logger.exception("Patch application failed")
+
+        return jsonify({
+            "success": False,
+            "message": str(error)
+        }), 500
 
 
 # =========================================
@@ -418,6 +598,19 @@ def file_too_large(error):
         "success": False,
         "message": "File is too large. Maximum upload size is 20 MB."
     }), 413
+
+
+# =========================================
+# GENERAL ERROR HANDLER
+# =========================================
+
+@app.errorhandler(500)
+def internal_server_error(error):
+
+    return jsonify({
+        "success": False,
+        "message": "An internal server error occurred."
+    }), 500
 
 
 # =========================================

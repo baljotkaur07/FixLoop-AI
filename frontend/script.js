@@ -22,11 +22,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let activeFilter = "all";
     let activeSuggestion = null;
 
-    // ==========================================
-    // DOM ELEMENTS
-    // ==========================================
-
-    const $ = (id) => document.getElementById(id);
+    const $ = id => document.getElementById(id);
 
     const elements = {
         backendStatus: $("backendStatus"),
@@ -96,7 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // ==========================================
 
     function escapeHTML(value) {
-        return String(value ?? "").replace(/[&<>"']/g, (char) => {
+        return String(value ?? "").replace(/[&<>"']/g, char => {
             const map = {
                 "&": "&amp;",
                 "<": "&lt;",
@@ -111,6 +107,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function formatSize(bytes) {
         if (bytes < 1024) return `${bytes} B`;
+
         if (bytes < 1024 * 1024) {
             return `${(bytes / 1024).toFixed(1)} KB`;
         }
@@ -152,7 +149,10 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             button.disabled = true;
-            button.textContent = text;
+
+            if (text) {
+                button.textContent = text;
+            }
         } else {
             button.disabled = false;
 
@@ -167,6 +167,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!elements.patchFeedback) return;
 
         elements.patchFeedback.textContent = message;
+
         elements.patchFeedback.style.color =
             type === "success" ? "var(--green)" :
             type === "error" ? "var(--red)" :
@@ -183,6 +184,14 @@ document.addEventListener("DOMContentLoaded", () => {
         `;
     }
 
+    function safeArray(value) {
+        return Array.isArray(value) ? value : [];
+    }
+
+    function firstArray(...values) {
+        return values.find(Array.isArray) || [];
+    }
+
     // ==========================================
     // API REQUEST
     // ==========================================
@@ -197,13 +206,16 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             data = await response.json();
         } catch {
-            throw new Error("Server returned an invalid response.");
+            throw new Error(
+                `Server returned an invalid response (${response.status}).`
+            );
         }
 
         if (!response.ok || data.success === false) {
             throw new Error(
                 data.message ||
                 data.error ||
+                data.stderr ||
                 `Request failed (${response.status})`
             );
         }
@@ -429,7 +441,9 @@ document.addEventListener("DOMContentLoaded", () => {
             uploadId = data.upload_id;
 
             if (!uploadId) {
-                throw new Error("Upload ID was not returned by the server.");
+                throw new Error(
+                    "Upload ID was not returned by the server."
+                );
             }
 
             resetProjectResults();
@@ -484,39 +498,34 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ==========================================
-    // NORMALISE ANALYSIS DATA
+    // ANALYSIS DATA HELPERS
     // ==========================================
 
     function getAnalysisObject(data) {
         return (
-            data.analysis ||
-            data.analysis_result ||
-            data.results ||
-            data
+            data?.analysis ||
+            data?.analysis_result ||
+            data?.results ||
+            data ||
+            {}
         );
     }
 
     function getIssues(data) {
         const analysis = getAnalysisObject(data);
 
-        const possibleIssues =
-            analysis.code_issues ||
-            analysis.issues ||
-            analysis.findings ||
-            [];
-
-        if (Array.isArray(possibleIssues)) {
-            return possibleIssues;
-        }
-
-        return [];
+        return firstArray(
+            analysis.code_issues,
+            analysis.issues,
+            analysis.findings
+        );
     }
 
     function getIssueSeverity(issue) {
         const value = String(
-            issue.severity ||
-            issue.type ||
-            issue.level ||
+            issue?.severity ||
+            issue?.type ||
+            issue?.level ||
             "info"
         ).toLowerCase();
 
@@ -533,10 +542,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function getIssueDescription(issue) {
         return (
-            issue.message ||
-            issue.description ||
-            issue.issue ||
-            issue.explanation ||
+            issue?.message ||
+            issue?.description ||
+            issue?.issue ||
+            issue?.explanation ||
             "No additional details available."
         );
     }
@@ -548,9 +557,11 @@ document.addEventListener("DOMContentLoaded", () => {
     function renderIssues() {
         if (!elements.issueList) return;
 
-        const filtered = currentIssues.filter((issue) => {
-            return activeFilter === "all" ||
-                getIssueSeverity(issue) === activeFilter;
+        const filtered = currentIssues.filter(issue => {
+            return (
+                activeFilter === "all" ||
+                getIssueSeverity(issue) === activeFilter
+            );
         });
 
         if (!filtered.length) {
@@ -564,12 +575,15 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        elements.issueList.innerHTML = filtered.map((issue) => {
+        elements.issueList.innerHTML = filtered.map(issue => {
             const severity = getIssueSeverity(issue);
 
-            const file = issue.file || issue.filename || "Unknown file";
+            const file =
+                issue?.file ||
+                issue?.filename ||
+                "Unknown file";
 
-            const line = issue.line
+            const line = issue?.line
                 ? `Line ${issue.line}`
                 : "";
 
@@ -581,15 +595,21 @@ document.addEventListener("DOMContentLoaded", () => {
                         justify-content:space-between;
                         gap:12px;
                     ">
-                        <strong>${escapeHTML(issue.title || issue.rule || severity.toUpperCase())}</strong>
+                        <strong>
+                            ${escapeHTML(
+                                issue?.title ||
+                                issue?.rule ||
+                                severity.toUpperCase()
+                            )}
+                        </strong>
 
                         <span style="
                             color:${
                                 severity === "error"
                                     ? "var(--red)"
                                     : severity === "warning"
-                                    ? "var(--yellow)"
-                                    : "var(--accent)"
+                                        ? "var(--yellow)"
+                                        : "var(--accent)"
                             };
                             font-size:10px;
                             text-transform:uppercase;
@@ -654,7 +674,6 @@ document.addEventListener("DOMContentLoaded", () => {
             const data = await apiRequest(`/analyze/${uploadId}`);
 
             analysisData = data;
-
             currentIssues = getIssues(data);
 
             const fileCount = getPythonFileCount(data);
@@ -679,7 +698,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             activeFilter = "all";
 
-            document.querySelectorAll(".filter-button").forEach((button) => {
+            document.querySelectorAll(".filter-button").forEach(button => {
                 button.classList.toggle(
                     "active",
                     button.dataset.filter === "all"
@@ -698,7 +717,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 "completed"
             );
 
-            // Diagnosis endpoint
             try {
                 diagnosisData = await apiRequest(
                     `/diagnose/${uploadId}`
@@ -740,15 +758,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function renderDiagnosis(data) {
         const diagnosis =
-            data.diagnosis ||
-            data.diagnoses ||
+            data?.diagnosis ||
+            data?.diagnoses ||
             data;
 
         if (!elements.analysisOutput) return;
 
         const diagnoses = Array.isArray(diagnosis)
             ? diagnosis
-            : diagnosis.diagnoses || [];
+            : firstArray(
+                diagnosis?.diagnoses,
+                diagnosis?.issues,
+                diagnosis?.findings
+            );
 
         if (!diagnoses.length) return;
 
@@ -769,23 +791,23 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
 
             <div class="issue-list" style="margin-top:13px;">
-                ${diagnoses.map((item) => `
+                ${diagnoses.map(item => `
                     <article class="issue-item">
                         <strong>
                             ${escapeHTML(
-                                item.title ||
-                                item.function ||
-                                item.issue ||
+                                item?.title ||
+                                item?.function ||
+                                item?.issue ||
                                 "Diagnosis"
                             )}
                         </strong>
 
                         <p>
                             ${escapeHTML(
-                                item.explanation ||
-                                item.description ||
-                                item.message ||
-                                item.issue ||
+                                item?.explanation ||
+                                item?.description ||
+                                item?.message ||
+                                item?.issue ||
                                 ""
                             )}
                         </p>
@@ -801,11 +823,11 @@ document.addEventListener("DOMContentLoaded", () => {
     // ANALYSIS FILTERS
     // ==========================================
 
-    document.querySelectorAll(".filter-button").forEach((button) => {
+    document.querySelectorAll(".filter-button").forEach(button => {
         button.addEventListener("click", () => {
             activeFilter = button.dataset.filter || "all";
 
-            document.querySelectorAll(".filter-button").forEach((item) => {
+            document.querySelectorAll(".filter-button").forEach(item => {
                 item.classList.toggle("active", item === button);
             });
 
@@ -819,55 +841,98 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function getTestExecution(data) {
         return (
-            data.test_execution ||
-            data.execution ||
-            data.test_result ||
-            data
+            data?.test_execution ||
+            data?.execution ||
+            data?.test_result ||
+            data?.results?.test_execution ||
+            data?.results?.execution ||
+            data ||
+            {}
         );
+    }
+
+    function getExecutionText(execution) {
+        return [
+            execution?.output,
+            execution?.stdout,
+            execution?.stderr,
+            execution?.log,
+            execution?.message,
+            execution?.error
+        ]
+            .filter(value =>
+                value !== undefined &&
+                value !== null &&
+                value !== ""
+            )
+            .map(value =>
+                typeof value === "string"
+                    ? value
+                    : JSON.stringify(value, null, 2)
+            )
+            .join("\n");
     }
 
     function getTestCounts(data) {
         const execution = getTestExecution(data);
-
-        const output = String(
-            execution.output ||
-            execution.stdout ||
-            execution.log ||
-            ""
-        );
+        const output = getExecutionText(execution);
 
         const passedMatch = output.match(/(\d+)\s+passed/i);
         const failedMatch = output.match(/(\d+)\s+failed/i);
         const skippedMatch = output.match(/(\d+)\s+skipped/i);
-        const errorMatch = output.match(/(\d+)\s+error/i);
-
-        const passed = Number(
-            execution.passed ??
-            execution.passed_count ??
-            (passedMatch ? passedMatch[1] : 0)
+        const errorMatch = output.match(/(\d+)\s+errors?/i);
+        const collectedMatch = output.match(
+            /collected\s+(\d+)\s+items?/i
         );
 
-        const failed = Number(
-            execution.failed ??
-            execution.failed_count ??
-            (failedMatch ? failedMatch[1] : 0)
+        function count(...values) {
+            for (const value of values) {
+                if (
+                    value !== undefined &&
+                    value !== null &&
+                    value !== "" &&
+                    Number.isFinite(Number(value))
+                ) {
+                    return Math.max(0, Number(value));
+                }
+            }
+
+            return 0;
+        }
+
+        const passed = count(
+            execution?.passed,
+            execution?.passed_count,
+            passedMatch?.[1]
         );
 
-        const skipped = Number(
-            execution.skipped ??
-            execution.skipped_count ??
-            (skippedMatch ? skippedMatch[1] : 0)
+        const failed = count(
+            execution?.failed,
+            execution?.failed_count,
+            failedMatch?.[1]
         );
 
-        const errors = Number(
-            execution.errors ??
-            (errorMatch ? errorMatch[1] : 0)
+        const skipped = count(
+            execution?.skipped,
+            execution?.skipped_count,
+            skippedMatch?.[1]
         );
 
-        const total = Number(
-            execution.total ??
-            execution.total_tests ??
-            execution.tests_collected ??
+        const errors = count(
+            execution?.errors,
+            execution?.error_count,
+            errorMatch?.[1]
+        );
+
+        const reportedTotal = count(
+            execution?.total,
+            execution?.total_tests,
+            execution?.tests_collected,
+            collectedMatch?.[1]
+        );
+
+        const total = Math.max(
+            reportedTotal,
             passed + failed + skipped + errors
         );
 
@@ -876,37 +941,69 @@ document.addEventListener("DOMContentLoaded", () => {
             failed,
             skipped,
             errors,
-            total
+            total,
+            output
         };
     }
 
     // ==========================================
-    // RENDER TEST FILES
+    // TEST FILE DETAILS
     // ==========================================
+
+    function formatTestDetail(detail) {
+        if (
+            typeof detail === "string" ||
+            typeof detail === "number"
+        ) {
+            return String(detail);
+        }
+
+        if (!detail || typeof detail !== "object") {
+            return "";
+        }
+
+        const name =
+            detail.name ||
+            detail.function ||
+            detail.test_name ||
+            detail.id ||
+            "Test";
+
+        const line = detail.line
+            ? ` (Line ${detail.line})`
+            : "";
+
+        const status = detail.status
+            ? ` — ${detail.status}`
+            : "";
+
+        return `${name}${line}${status}`;
+    }
 
     function renderTestFiles(data) {
         if (!elements.testFiles) return;
 
-        const files = data.test_files || [];
+        const files = safeArray(data?.test_files);
 
-        const inspection = data.test_inspection || [];
+        const inspection = firstArray(
+            data?.test_inspection,
+            data?.inspection,
+            data?.test_details
+        );
 
         const execution = getTestExecution(data);
-
-        const output = String(
-            execution.output ||
-            execution.stdout ||
-            execution.log ||
-            ""
-        );
+        const output = getExecutionText(execution);
 
         let html = "";
 
         if (files.length) {
-            html += files.map((file) => {
+            html += files.map(file => {
                 const name = typeof file === "string"
                     ? file
-                    : file.file || file.path || file.name || "Test file";
+                    : file?.file ||
+                      file?.path ||
+                      file?.name ||
+                      "Test file";
 
                 return `
                     <article class="test-file-item">
@@ -918,25 +1015,47 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         if (inspection.length) {
-            html += inspection.map((item) => {
-                const name = item.file || item.filename || "Test inspection";
+            html += inspection.map(item => {
+                const name =
+                    item?.file ||
+                    item?.filename ||
+                    item?.path ||
+                    "Test inspection";
 
                 const details =
-                    item.functions ||
-                    item.test_functions ||
-                    item.tests ||
+                    item?.functions ||
+                    item?.test_functions ||
+                    item?.tests ||
                     [];
+
+                const detailText = Array.isArray(details)
+                    ? details.map(formatTestDetail)
+                        .filter(Boolean)
+                        .join(", ")
+                    : formatTestDetail(details);
 
                 return `
                     <article class="test-file-item">
                         <strong>${escapeHTML(name)}</strong>
+
                         <p>
-                            ${
-                                Array.isArray(details)
-                                    ? escapeHTML(details.join(", "))
-                                    : escapeHTML(details)
-                            }
+                            ${escapeHTML(
+                                detailText ||
+                                "No test function details available."
+                            )}
                         </p>
+
+                        ${
+                            item?.total_tests !== undefined
+                                ? `<p>${escapeHTML(item.total_tests)} test function(s) detected</p>`
+                                : ""
+                        }
+
+                        ${
+                            item?.error
+                                ? `<p class="test-error">${escapeHTML(item.error)}</p>`
+                                : ""
+                        }
                     </article>
                 `;
             }).join("");
@@ -945,7 +1064,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (output) {
             html += `
                 <article class="test-file-item">
-                    <strong>Execution output</strong>
+                    <strong>Execution details</strong>
                     <pre class="raw-output">${escapeHTML(output)}</pre>
                 </article>
             `;
@@ -954,12 +1073,40 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!html) {
             html = `
                 <div class="empty-state">
-                    No additional test details were returned.
+                    No test files or execution details were returned.
                 </div>
             `;
         }
 
         elements.testFiles.innerHTML = html;
+    }
+
+    // ==========================================
+    // REPAIR SUGGESTION DATA
+    // ==========================================
+
+    function getRepairSuggestions(data) {
+        const candidates = [
+            data?.repair_suggestions,
+            data?.suggestions,
+            data?.repair?.suggestions,
+            data?.diagnosis?.repair_suggestions,
+            data?.results?.repair_suggestions,
+            data?.failure_diagnosis?.suggestions,
+            data?.repair_result?.suggestions
+        ];
+
+        for (const candidate of candidates) {
+            if (Array.isArray(candidate)) {
+                return candidate;
+            }
+
+            if (Array.isArray(candidate?.suggestions)) {
+                return candidate.suggestions;
+            }
+        }
+
+        return [];
     }
 
     // ==========================================
@@ -988,6 +1135,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             testData = data;
 
+            const execution = getTestExecution(data);
             const counts = getTestCounts(data);
 
             if (elements.totalTestCount) {
@@ -1006,13 +1154,24 @@ document.addEventListener("DOMContentLoaded", () => {
                 elements.testSkippedInline.textContent = counts.skipped;
             }
 
+            const status = String(
+                execution?.status || data?.status || ""
+            ).toLowerCase();
+
             if (elements.testSummary) {
-                elements.testSummary.textContent =
-                    counts.failed > 0
-                        ? "Some tests require attention."
-                        : counts.total > 0
-                        ? "Test execution completed."
-                        : "No test results available.";
+                if (counts.failed || counts.errors) {
+                    elements.testSummary.textContent =
+                        "Some tests require attention.";
+                } else if (counts.total > 0) {
+                    elements.testSummary.textContent =
+                        "Test execution completed.";
+                } else {
+                    elements.testSummary.textContent =
+                        execution?.message ||
+                        execution?.error ||
+                        data?.message ||
+                        "No test results available. Check execution details.";
+                }
             }
 
             renderTestFiles(data);
@@ -1021,52 +1180,53 @@ document.addEventListener("DOMContentLoaded", () => {
                 elements.testOutput.hidden = false;
             }
 
-            const status = String(
-                getTestExecution(data).status || ""
-            ).toLowerCase();
-
             if (
                 counts.failed > 0 ||
                 counts.errors > 0 ||
-                status === "failed"
+                [
+                    "failed",
+                    "execution_error",
+                    "docker_unavailable",
+                    "image_missing",
+                    "timeout",
+                    "error"
+                ].includes(status)
             ) {
                 setWorkflowState(
                     elements.testState,
                     "Issues found",
                     "warning"
                 );
+
             } else if (
-                status === "no_tests_found" ||
-                counts.total === 0
+                counts.total === 0 ||
+                status === "no_tests_found"
             ) {
                 setWorkflowState(
                     elements.testState,
                     "No tests",
                     "warning"
                 );
+
             } else {
                 setWorkflowState(
                     elements.testState,
-                    "Passed",
+                    "Completed",
                     "completed"
                 );
             }
 
-            // Repair suggestions
-            repairData =
-                data.repair_suggestions ||
-                data.suggestions ||
-                [];
-
-            currentSuggestions = Array.isArray(repairData)
-                ? repairData
-                : repairData.suggestions || [];
+            // Repair suggestions returned by backend.
+            repairData = getRepairSuggestions(data);
+            currentSuggestions = repairData;
 
             renderRepairSuggestions();
 
             showMessage(
-                "Test execution completed.",
-                "success"
+                counts.total > 0
+                    ? "Test execution completed."
+                    : "Test request completed. Check execution details.",
+                counts.total > 0 ? "success" : "info"
             );
 
         } catch (error) {
@@ -1078,6 +1238,19 @@ document.addEventListener("DOMContentLoaded", () => {
                 "error"
             );
 
+            if (elements.testSummary) {
+                elements.testSummary.textContent = error.message;
+            }
+
+            setEmptyState(
+                elements.testFiles,
+                `Test execution failed: ${error.message}`
+            );
+
+            if (elements.testOutput) {
+                elements.testOutput.hidden = false;
+            }
+
             showMessage(error.message, "error");
 
         } finally {
@@ -1086,7 +1259,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ==========================================
-    // REPAIR SUGGESTIONS
+    // RENDER REPAIR SUGGESTIONS
     // ==========================================
 
     function renderRepairSuggestions() {
@@ -1095,7 +1268,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!currentSuggestions.length) {
             setEmptyState(
                 elements.repairOutput,
-                "No automatic repair suggestions were generated for this project."
+                "No automatic repair suggestions were returned by the backend. Check test execution and diagnosis results."
             );
 
             setWorkflowState(
@@ -1112,24 +1285,34 @@ document.addEventListener("DOMContentLoaded", () => {
             "warning"
         );
 
-        elements.repairOutput.innerHTML = currentSuggestions.map(
-            (suggestion, index) => {
+        elements.repairOutput.innerHTML =
+            currentSuggestions.map((suggestion, index) => {
 
-                const file = suggestion.file || "Unknown file";
+                const file =
+                    suggestion?.file ||
+                    suggestion?.filename ||
+                    suggestion?.path ||
+                    "Unknown file";
 
                 const functionName =
-                    suggestion.function || "Unknown function";
+                    suggestion?.function ||
+                    suggestion?.function_name ||
+                    suggestion?.test_name ||
+                    "Code issue";
 
                 const issue =
-                    suggestion.issue ||
-                    suggestion.explanation ||
+                    suggestion?.issue ||
+                    suggestion?.explanation ||
+                    suggestion?.message ||
+                    suggestion?.description ||
                     "A potential code issue was identified.";
 
                 const explanation =
-                    suggestion.explanation ||
+                    suggestion?.explanation ||
+                    suggestion?.reason ||
                     "Review the proposed replacement before applying it.";
 
-                const status = suggestion.status || "pending";
+                const status = suggestion?.status || "pending";
 
                 return `
                     <article
@@ -1143,7 +1326,6 @@ document.addEventListener("DOMContentLoaded", () => {
                             background:#111923;
                         "
                     >
-
                         <div style="
                             display:flex;
                             justify-content:space-between;
@@ -1240,11 +1422,9 @@ document.addEventListener("DOMContentLoaded", () => {
                                 Review this change
                             </button>
                         </div>
-
                     </article>
                 `;
-            }
-        ).join("");
+            }).join("");
     }
 
     // ==========================================
@@ -1259,17 +1439,27 @@ document.addEventListener("DOMContentLoaded", () => {
         activeSuggestion = suggestion;
 
         if (elements.repairFile) {
-            elements.repairFile.value = suggestion.file || "";
+            elements.repairFile.value =
+                suggestion.file ||
+                suggestion.filename ||
+                suggestion.path ||
+                "";
         }
 
         if (elements.originalCode) {
             elements.originalCode.value =
-                suggestion.original_code || "";
+                suggestion.original_code ||
+                suggestion.original ||
+                suggestion.old_code ||
+                "";
         }
 
         if (elements.replacementCode) {
             elements.replacementCode.value =
-                suggestion.replacement || "";
+                suggestion.replacement ||
+                suggestion.replacement_code ||
+                suggestion.new_code ||
+                "";
         }
 
         if (elements.diffView) {
@@ -1278,11 +1468,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         setFeedback(
-            `Reviewing suggested change for ${suggestion.function || suggestion.file || "selected code"}.`,
+            `Reviewing suggested change for ${
+                suggestion.function ||
+                suggestion.file ||
+                "selected code"
+            }.`,
             "info"
         );
 
-        const review = document.getElementById("patchReview");
+        const review = $("patchReview");
 
         if (review) {
             review.scrollIntoView({
@@ -1291,11 +1485,9 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }
 
-        if (elements.repairFile) {
-            elements.repairFile.focus({
-                preventScroll: true
-            });
-        }
+        elements.repairFile?.focus({
+            preventScroll: true
+        });
     }
 
     // ==========================================
@@ -1422,9 +1614,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     },
 
                     body: JSON.stringify({
-                        file: file,
+                        file,
                         original_code: original,
-                        replacement: replacement,
+                        replacement,
                         approved: true
                     })
                 }
@@ -1516,7 +1708,6 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!testData) return "No test report available.";
 
         const counts = getTestCounts(testData);
-
         const execution = getTestExecution(testData);
 
         return [
@@ -1527,10 +1718,11 @@ document.addEventListener("DOMContentLoaded", () => {
             `Passed: ${counts.passed}`,
             `Failed: ${counts.failed}`,
             `Skipped: ${counts.skipped}`,
+            `Errors: ${counts.errors}`,
             "",
             "EXECUTION OUTPUT",
             "================================",
-            execution.output || execution.stdout || execution.log || "No output"
+            counts.output || "No output"
         ].join("\n");
     }
 
@@ -1540,7 +1732,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function downloadReport() {
         if (!analysisData) {
-            showMessage("Run analysis before downloading a report.", "error");
+            showMessage(
+                "Run analysis before downloading a report.",
+                "error"
+            );
+
             return;
         }
 
@@ -1552,7 +1748,6 @@ document.addEventListener("DOMContentLoaded", () => {
         );
 
         const url = URL.createObjectURL(blob);
-
         const link = document.createElement("a");
 
         link.href = url;
@@ -1573,7 +1768,7 @@ document.addEventListener("DOMContentLoaded", () => {
         elements.projectFile?.click();
     });
 
-    elements.projectFile?.addEventListener("change", (event) => {
+    elements.projectFile?.addEventListener("change", event => {
         selectFile(event.target.files?.[0]);
     });
 
@@ -1614,20 +1809,34 @@ document.addEventListener("DOMContentLoaded", () => {
 
     elements.copyAnalysisBtn?.addEventListener("click", () => {
         if (!analysisData) {
-            showMessage("No analysis report available.", "error");
+            showMessage(
+                "No analysis report available.",
+                "error"
+            );
+
             return;
         }
 
-        copyText(buildAnalysisReport(), "Analysis report");
+        copyText(
+            buildAnalysisReport(),
+            "Analysis report"
+        );
     });
 
     elements.copyTestBtn?.addEventListener("click", () => {
         if (!testData) {
-            showMessage("No test report available.", "error");
+            showMessage(
+                "No test report available.",
+                "error"
+            );
+
             return;
         }
 
-        copyText(buildTestReport(), "Test report");
+        copyText(
+            buildTestReport(),
+            "Test report"
+        );
     });
 
     elements.downloadReportBtn?.addEventListener(
@@ -1639,7 +1848,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // REPAIR SUGGESTION CLICK HANDLER
     // ==========================================
 
-    elements.repairOutput?.addEventListener("click", (event) => {
+    elements.repairOutput?.addEventListener("click", event => {
         const button = event.target.closest(
             ".review-suggestion-btn"
         );
@@ -1655,19 +1864,19 @@ document.addEventListener("DOMContentLoaded", () => {
     // DRAG AND DROP
     // ==========================================
 
-    elements.dropZone?.addEventListener("dragover", (event) => {
+    elements.dropZone?.addEventListener("dragover", event => {
         event.preventDefault();
 
         elements.dropZone.classList.add("drag-over");
     });
 
-    elements.dropZone?.addEventListener("dragleave", (event) => {
+    elements.dropZone?.addEventListener("dragleave", event => {
         if (!elements.dropZone.contains(event.relatedTarget)) {
             elements.dropZone.classList.remove("drag-over");
         }
     });
 
-    elements.dropZone?.addEventListener("drop", (event) => {
+    elements.dropZone?.addEventListener("drop", event => {
         event.preventDefault();
 
         elements.dropZone.classList.remove("drag-over");
