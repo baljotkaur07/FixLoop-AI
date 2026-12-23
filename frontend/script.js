@@ -28,7 +28,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const elements = {
         backendStatus: $("backendStatus"),
-
         projectFile: $("projectFile"),
         browseBtn: $("browseBtn"),
         dropZone: $("dropZone"),
@@ -36,56 +35,42 @@ document.addEventListener("DOMContentLoaded", () => {
         fileName: $("fileName"),
         fileSize: $("fileSize"),
         removeFileBtn: $("removeFileBtn"),
-
         uploadBtn: $("uploadBtn"),
         uploadStatus: $("uploadStatus"),
         importState: $("importState"),
-
         loadedProject: $("loadedProject"),
         loadedProjectName: $("loadedProjectName"),
         loadedProjectId: $("loadedProjectId"),
-
         analyzeBtn: $("analyzeBtn"),
         analysisState: $("analysisState"),
         analysisOutput: $("analysisOutput"),
-
         pythonFileCount: $("pythonFileCount"),
         issueCount: $("issueCount"),
         overviewState: $("overviewState"),
-
         issueSummary: $("issueSummary"),
         issueList: $("issueList"),
-
         downloadReportBtn: $("downloadReportBtn"),
         copyAnalysisBtn: $("copyAnalysisBtn"),
-
         testBtn: $("testBtn"),
         testState: $("testState"),
         testOutput: $("testOutput"),
-
         totalTestCount: $("totalTestCount"),
         testPassedInline: $("testPassedInline"),
         testFailedInline: $("testFailedInline"),
         testSkippedInline: $("testSkippedInline"),
-
         testSummary: $("testSummary"),
         testFiles: $("testFiles"),
         copyTestBtn: $("copyTestBtn"),
-
         repairState: $("repairState"),
         repairOutput: $("repairOutput"),
-
         repairFile: $("repairFile"),
         originalCode: $("originalCode"),
         replacementCode: $("replacementCode"),
-
         clearPatchBtn: $("clearPatchBtn"),
         compareBtn: $("compareBtn"),
         applyFixBtn: $("applyFixBtn"),
-
         diffView: $("diffView"),
         patchFeedback: $("patchFeedback"),
-
         message: $("message")
     };
 
@@ -137,9 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
         element.textContent = state;
         element.className = "step-state";
 
-        if (type) {
-            element.classList.add(type);
-        }
+        if (type) element.classList.add(type);
     }
 
     function setButtonLoading(button, loading, text) {
@@ -152,9 +135,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             button.disabled = true;
 
-            if (text) {
-                button.textContent = text;
-            }
+            if (text) button.textContent = text;
+
         } else {
             button.disabled = false;
 
@@ -291,20 +273,14 @@ document.addEventListener("DOMContentLoaded", () => {
             elements.testSkippedInline.textContent = "—";
         }
 
-        setEmptyState(
-            elements.issueList,
-            "Analysis findings will appear here."
-        );
+        setEmptyState(elements.issueList,
+            "Analysis findings will appear here.");
 
-        setEmptyState(
-            elements.testFiles,
-            "Test execution results will appear here."
-        );
+        setEmptyState(elements.testFiles,
+            "Test execution results will appear here.");
 
-        setEmptyState(
-            elements.repairOutput,
-            "Run project tests to view repair suggestions."
-        );
+        setEmptyState(elements.repairOutput,
+            "Run project tests to view repair suggestions.");
 
         setWorkflowState(elements.analysisState, "Not started");
         setWorkflowState(elements.testState, "Not started");
@@ -423,11 +399,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         clearMessage();
 
-        setButtonLoading(
-            elements.uploadBtn,
-            true,
-            "Importing project..."
-        );
+        setButtonLoading(elements.uploadBtn, true, "Importing project...");
 
         setWorkflowState(elements.importState, "Importing", "running");
 
@@ -666,17 +638,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         clearMessage();
 
-        setButtonLoading(
-            elements.analyzeBtn,
-            true,
-            "Analysing..."
-        );
+        setButtonLoading(elements.analyzeBtn, true, "Analysing...");
 
-        setWorkflowState(
-            elements.analysisState,
-            "Running",
-            "running"
-        );
+        setWorkflowState(elements.analysisState, "Running", "running");
 
         try {
             const data = await apiRequest(`/analyze/${uploadId}`);
@@ -733,25 +697,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 renderDiagnosis(diagnosisData);
 
             } catch (diagnosisError) {
-                console.warn(
-                    "Diagnosis endpoint:",
-                    diagnosisError
-                );
+                console.warn("Diagnosis endpoint:", diagnosisError);
             }
 
-            showMessage(
-                "Source code analysis completed.",
-                "success"
-            );
+            showMessage("Source code analysis completed.", "success");
 
         } catch (error) {
             console.error("Analysis error:", error);
 
-            setWorkflowState(
-                elements.analysisState,
-                "Failed",
-                "error"
-            );
+            setWorkflowState(elements.analysisState, "Failed", "error");
 
             showMessage(error.message, "error");
 
@@ -881,74 +835,61 @@ document.addEventListener("DOMContentLoaded", () => {
             .join("\n");
     }
 
+    // ==========================================
+    // ACCURATE PYTEST COUNTS
+    // ==========================================
+
     function getTestCounts(data) {
         const execution = getTestExecution(data);
         const output = getExecutionText(execution);
 
-        const passedMatch = output.match(/(\d+)\s+passed/i);
-        const failedMatch = output.match(/(\d+)\s+failed/i);
-        const skippedMatch = output.match(/(\d+)\s+skipped/i);
-        const errorMatch = output.match(/(\d+)\s+errors?/i);
-        const collectedMatch = output.match(
-            /collected\s+(\d+)\s+items?/i
+        /*
+         * Pytest summary examples:
+         *
+         * 2 failed in 0.08s
+         * 2 passed in 0.08s
+         * 1 passed, 1 failed in 0.08s
+         * 2 skipped in 0.08s
+         */
+
+        const lines = output.split(/\r?\n/);
+
+        const summaryLines = lines.filter(line =>
+            /\b\d+\s+(?:passed|failed|skipped|errors?|xfailed|xpassed)\b/i.test(line)
         );
 
-        function count(...values) {
-            for (const value of values) {
-                if (
-                    value !== undefined &&
-                    value !== null &&
-                    value !== "" &&
-                    Number.isFinite(Number(value))
-                ) {
-                    return Math.max(0, Number(value));
-                }
-            }
+        const summary = summaryLines.length
+            ? summaryLines[summaryLines.length - 1]
+            : "";
 
-            return 0;
+        function extractCount(pattern) {
+            const match = summary.match(pattern);
+            return match ? Number(match[1]) : 0;
         }
 
-        const passed = count(
-            execution?.passed,
-            execution?.passed_count,
-            passedMatch?.[1]
-        );
+        const passed = extractCount(/(\d+)\s+passed\b/i);
+        const failed = extractCount(/(\d+)\s+failed\b/i);
+        const skipped = extractCount(/(\d+)\s+skipped\b/i);
+        const errors = extractCount(/(\d+)\s+errors?\b/i);
 
-        const failed = count(
-            execution?.failed,
-            execution?.failed_count,
-            failedMatch?.[1]
-        );
+        const xfailed = extractCount(/(\d+)\s+xfailed\b/i);
+        const xpassed = extractCount(/(\d+)\s+xpassed\b/i);
 
-        const skipped = count(
-            execution?.skipped,
-            execution?.skipped_count,
-            skippedMatch?.[1]
-        );
-
-        const errors = count(
-            execution?.errors,
-            execution?.error_count,
-            errorMatch?.[1]
-        );
-
-        const reportedTotal = count(
-            execution?.total,
-            execution?.total_tests,
-            execution?.tests_collected,
-            collectedMatch?.[1]
-        );
-
-        const total = Math.max(
-            reportedTotal,
-            passed + failed + skipped + errors
-        );
+        const total =
+            passed +
+            failed +
+            skipped +
+            errors +
+            xfailed +
+            xpassed;
 
         return {
             passed,
             failed,
             skipped,
             errors,
+            xfailed,
+            xpassed,
             total,
             output
         };
@@ -1175,10 +1116,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         try {
-            // Start GitHub Actions workflow through Flask.
             let data = await apiRequest(`/test/${uploadId}`);
 
-            // Wait for remote execution if still running.
             if (data.status === "running") {
                 setWorkflowState(
                     elements.testState,
@@ -1194,7 +1133,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 data = await waitForRemoteTests();
             }
 
-            // Store final result.
             testData = data;
 
             const execution = getTestExecution(data);
@@ -1220,7 +1158,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 data.status || execution.status || ""
             ).toLowerCase();
 
-            // Display final summary.
             if (elements.testSummary) {
                 if (status === "passed") {
                     elements.testSummary.textContent =
@@ -1242,14 +1179,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             }
 
-            // Render discovered files and output.
             renderTestFiles(data);
 
             if (elements.testOutput) {
                 elements.testOutput.hidden = false;
             }
 
-            // Update test state.
             if (status === "passed") {
                 setWorkflowState(
                     elements.testState,
@@ -1279,13 +1214,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 );
             }
 
-            // Load repair suggestions.
             repairData = getRepairSuggestions(data);
             currentSuggestions = repairData;
 
             renderRepairSuggestions();
 
-            // Notify user.
             if (status === "passed") {
                 showMessage(
                     "Remote test execution completed. All tests passed.",
@@ -1336,10 +1269,7 @@ document.addEventListener("DOMContentLoaded", () => {
             showMessage(error.message, "error");
 
         } finally {
-            setButtonLoading(
-                elements.testBtn,
-                false
-            );
+            setButtonLoading(elements.testBtn, false);
         }
     }
 
@@ -1356,10 +1286,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 "No automatic repair suggestions were returned by the backend. Check test execution and diagnosis results."
             );
 
-            setWorkflowState(
-                elements.repairState,
-                "No suggestions"
-            );
+            setWorkflowState(elements.repairState, "No suggestions");
 
             return;
         }
@@ -1680,11 +1607,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!approved) return;
 
-        setButtonLoading(
-            elements.applyFixBtn,
-            true,
-            "Applying..."
-        );
+        setButtonLoading(elements.applyFixBtn, true, "Applying...");
 
         setFeedback("Applying approved code changes...", "info");
 
@@ -1862,66 +1785,29 @@ document.addEventListener("DOMContentLoaded", () => {
         removeSelectedFile
     );
 
-    elements.uploadBtn?.addEventListener(
-        "click",
-        uploadProject
-    );
-
-    elements.analyzeBtn?.addEventListener(
-        "click",
-        runAnalysis
-    );
-
-    elements.testBtn?.addEventListener(
-        "click",
-        runTests
-    );
-
-    elements.compareBtn?.addEventListener(
-        "click",
-        comparePatch
-    );
-
-    elements.clearPatchBtn?.addEventListener(
-        "click",
-        clearPatchEditor
-    );
-
-    elements.applyFixBtn?.addEventListener(
-        "click",
-        applyPatch
-    );
+    elements.uploadBtn?.addEventListener("click", uploadProject);
+    elements.analyzeBtn?.addEventListener("click", runAnalysis);
+    elements.testBtn?.addEventListener("click", runTests);
+    elements.compareBtn?.addEventListener("click", comparePatch);
+    elements.clearPatchBtn?.addEventListener("click", clearPatchEditor);
+    elements.applyFixBtn?.addEventListener("click", applyPatch);
 
     elements.copyAnalysisBtn?.addEventListener("click", () => {
         if (!analysisData) {
-            showMessage(
-                "No analysis report available.",
-                "error"
-            );
-
+            showMessage("No analysis report available.", "error");
             return;
         }
 
-        copyText(
-            buildAnalysisReport(),
-            "Analysis report"
-        );
+        copyText(buildAnalysisReport(), "Analysis report");
     });
 
     elements.copyTestBtn?.addEventListener("click", () => {
         if (!testData) {
-            showMessage(
-                "No test report available.",
-                "error"
-            );
-
+            showMessage("No test report available.", "error");
             return;
         }
 
-        copyText(
-            buildTestReport(),
-            "Test report"
-        );
+        copyText(buildTestReport(), "Test report");
     });
 
     elements.downloadReportBtn?.addEventListener(
