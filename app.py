@@ -175,6 +175,9 @@ def dispatch_remote_test(upload_id):
     )
 
     if not github_token:
+        app.logger.error(
+            "GITHUB_ACTIONS_TOKEN is not configured."
+        )
         return False, "GitHub Actions token is not configured."
 
     url = (
@@ -209,6 +212,12 @@ def dispatch_remote_test(upload_id):
         with urllib.request.urlopen(req, timeout=20) as response:
 
             if response.status == 204:
+
+                app.logger.info(
+                    "GitHub Actions workflow dispatched for upload %s",
+                    upload_id
+                )
+
                 return True, "Remote test execution started."
 
             return False, (
@@ -217,16 +226,26 @@ def dispatch_remote_test(upload_id):
 
     except urllib.error.HTTPError as error:
 
-        app.logger.error(
-            "GitHub workflow dispatch failed: HTTP %s",
-            error.code
+        error_body = error.read().decode(
+            "utf-8",
+            errors="replace"
         )
 
-        return False, f"GitHub dispatch failed: HTTP {error.code}"
+        app.logger.error(
+            "GitHub workflow dispatch failed: HTTP %s | %s",
+            error.code,
+            error_body[:1000]
+        )
+
+        return False, (
+            f"GitHub dispatch failed: HTTP {error.code}"
+        )
 
     except Exception:
 
-        app.logger.exception("GitHub workflow dispatch error")
+        app.logger.exception(
+            "GitHub workflow dispatch error"
+        )
 
         return False, "Unable to start GitHub Actions workflow."
 
