@@ -136,10 +136,7 @@ document.addEventListener("DOMContentLoaded", () => {
             button.disabled = true;
 
             if (text) button.textContent = text;
-
         } else {
-            button.disabled = false;
-
             if (button.dataset.originalHTML) {
                 button.innerHTML = button.dataset.originalHTML;
                 delete button.dataset.originalHTML;
@@ -225,6 +222,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (elements.testBtn) {
             elements.testBtn.disabled = !enabled;
         }
+
+        if (elements.applyFixBtn) {
+            elements.applyFixBtn.disabled = true;
+        }
     }
 
     function resetProjectResults() {
@@ -239,10 +240,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (elements.analysisOutput) {
             elements.analysisOutput.hidden = true;
+            elements.analysisOutput.innerHTML = "";
         }
 
         if (elements.testOutput) {
             elements.testOutput.hidden = true;
+            elements.testOutput.textContent = "";
         }
 
         if (elements.pythonFileCount) {
@@ -271,6 +274,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (elements.testSkippedInline) {
             elements.testSkippedInline.textContent = "—";
+        }
+
+        if (elements.downloadReportBtn) {
+            elements.downloadReportBtn.disabled = true;
+        }
+
+        if (elements.copyAnalysisBtn) {
+            elements.copyAnalysisBtn.disabled = true;
+        }
+
+        if (elements.copyTestBtn) {
+            elements.copyTestBtn.disabled = true;
         }
 
         setEmptyState(elements.issueList,
@@ -473,7 +488,10 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
         } finally {
-            setButtonLoading(elements.uploadBtn, false);
+            if (elements.uploadBtn) {
+                setButtonLoading(elements.uploadBtn, false);
+                elements.uploadBtn.disabled = !selectedFile;
+            }
         }
     }
 
@@ -648,6 +666,14 @@ document.addEventListener("DOMContentLoaded", () => {
             analysisData = data;
             currentIssues = getIssues(data);
 
+            if (elements.downloadReportBtn) {
+                elements.downloadReportBtn.disabled = false;
+            }
+
+            if (elements.copyAnalysisBtn) {
+                elements.copyAnalysisBtn.disabled = false;
+            }
+
             const fileCount = getPythonFileCount(data);
 
             if (elements.pythonFileCount) {
@@ -711,6 +737,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         } finally {
             setButtonLoading(elements.analyzeBtn, false);
+            if (elements.analyzeBtn) {
+                elements.analyzeBtn.disabled = !uploadId;
+            }
         }
     }
 
@@ -843,15 +872,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const execution = getTestExecution(data);
         const output = getExecutionText(execution);
 
-        /*
-         * Pytest summary examples:
-         *
-         * 2 failed in 0.08s
-         * 2 passed in 0.08s
-         * 1 passed, 1 failed in 0.08s
-         * 2 skipped in 0.08s
-         */
-
         const lines = output.split(/\r?\n/);
 
         const summaryLines = lines.filter(line =>
@@ -871,17 +891,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const failed = extractCount(/(\d+)\s+failed\b/i);
         const skipped = extractCount(/(\d+)\s+skipped\b/i);
         const errors = extractCount(/(\d+)\s+errors?\b/i);
-
         const xfailed = extractCount(/(\d+)\s+xfailed\b/i);
         const xpassed = extractCount(/(\d+)\s+xpassed\b/i);
 
         const total =
-            passed +
-            failed +
-            skipped +
-            errors +
-            xfailed +
-            xpassed;
+            passed + failed + skipped + errors + xfailed + xpassed;
 
         return {
             passed,
@@ -1135,6 +1149,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             testData = data;
 
+            if (elements.copyTestBtn) {
+                elements.copyTestBtn.disabled = false;
+            }
+
             const execution = getTestExecution(data);
             const counts = getTestCounts(data);
 
@@ -1270,6 +1288,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         } finally {
             setButtonLoading(elements.testBtn, false);
+
+            if (elements.testBtn) {
+                elements.testBtn.disabled = !uploadId;
+            }
         }
     }
 
@@ -1288,6 +1310,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             setWorkflowState(elements.repairState, "No suggestions");
 
+            if (elements.repairStatus) {
+                elements.repairStatus.textContent = "No suggestions";
+            }
+
             return;
         }
 
@@ -1296,6 +1322,10 @@ document.addEventListener("DOMContentLoaded", () => {
             `${currentSuggestions.length} suggestion(s)`,
             "warning"
         );
+
+        if (elements.repairStatus) {
+            elements.repairStatus.textContent = "Pending review";
+        }
 
         elements.repairOutput.innerHTML =
             currentSuggestions.map((suggestion, index) => {
@@ -1479,6 +1509,17 @@ document.addEventListener("DOMContentLoaded", () => {
             elements.diffView.innerHTML = "";
         }
 
+        // Enable Apply only when all required patch fields exist.
+        const canApply = Boolean(
+            elements.repairFile?.value.trim() &&
+            elements.originalCode?.value.trim() &&
+            elements.replacementCode?.value.trim()
+        );
+
+        if (elements.applyFixBtn) {
+            elements.applyFixBtn.disabled = !canApply;
+        }
+
         setFeedback(
             `Reviewing suggested change for ${
                 suggestion.function ||
@@ -1565,6 +1606,10 @@ document.addEventListener("DOMContentLoaded", () => {
             elements.diffView.innerHTML = "";
         }
 
+        if (elements.applyFixBtn) {
+            elements.applyFixBtn.disabled = true;
+        }
+
         setFeedback("");
     }
 
@@ -1636,6 +1681,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 "completed"
             );
 
+            if (elements.repairStatus) {
+                elements.repairStatus.textContent = "Applied";
+            }
+
             setFeedback(
                 data.message || "Patch applied successfully.",
                 "success"
@@ -1652,6 +1701,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             renderRepairSuggestions();
 
+            if (elements.applyFixBtn) {
+                elements.applyFixBtn.disabled = true;
+            }
+
         } catch (error) {
             console.error("Patch application error:", error);
 
@@ -1663,7 +1716,23 @@ document.addEventListener("DOMContentLoaded", () => {
             );
 
         } finally {
-            setButtonLoading(elements.applyFixBtn, false);
+            if (elements.applyFixBtn) {
+                setButtonLoading(elements.applyFixBtn, false);
+
+                // Do not enable again after a successful patch.
+                const alreadyApplied =
+                    activeSuggestion?.status === "applied";
+
+                const canApply =
+                    Boolean(
+                        elements.repairFile?.value.trim() &&
+                        elements.originalCode?.value.trim() &&
+                        elements.replacementCode?.value.trim()
+                    );
+
+                elements.applyFixBtn.disabled =
+                    alreadyApplied || !canApply;
+            }
         }
     }
 
@@ -1748,24 +1817,41 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const report = buildAnalysisReport();
+        try {
+            const report = buildAnalysisReport();
 
-        const blob = new Blob(
-            [report],
-            { type: "text/plain;charset=utf-8" }
-        );
+            const blob = new Blob(
+                [report],
+                { type: "text/plain;charset=utf-8" }
+            );
 
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
 
-        link.href = url;
-        link.download = "FixLoop-Analysis-Report.txt";
+            link.href = url;
+            link.download = "FixLoop-Analysis-Report.txt";
 
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
 
-        URL.revokeObjectURL(url);
+            setTimeout(() => {
+                URL.revokeObjectURL(url);
+            }, 1000);
+
+            showMessage(
+                "Analysis report download started.",
+                "success"
+            );
+
+        } catch (error) {
+            console.error("Download error:", error);
+
+            showMessage(
+                `Download failed: ${error.message}`,
+                "error"
+            );
+        }
     }
 
     // ==========================================
@@ -1883,6 +1969,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (elements.testOutput) {
         elements.testOutput.hidden = true;
+    }
+
+    if (elements.downloadReportBtn) {
+        elements.downloadReportBtn.disabled = true;
+    }
+
+    if (elements.copyAnalysisBtn) {
+        elements.copyAnalysisBtn.disabled = true;
+    }
+
+    if (elements.copyTestBtn) {
+        elements.copyTestBtn.disabled = true;
+    }
+
+    if (elements.applyFixBtn) {
+        elements.applyFixBtn.disabled = true;
     }
 
     checkBackend();
